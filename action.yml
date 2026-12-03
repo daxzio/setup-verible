@@ -1,0 +1,54 @@
+name: setup-verible
+description: Install a prebuilt Verible
+branding:
+  color: blue
+  icon: check-circle
+inputs:
+  version:
+    description: "Verible package release to install (for example v0.0-4306-g230db676). Defaults to the latest package release."
+    required: false
+    default: latest
+  ubuntu-version:
+    description: "Ubuntu asset to use (`auto` = match the runner VERSION_ID, usually 26.04 on ubuntu-latest)."
+    required: false
+    default: auto
+runs:
+  using: composite
+  steps:
+    - name: Install Verible
+      shell: bash
+      run: |
+        set -euo pipefail
+        # shellcheck disable=SC1091
+        . /etc/os-release
+        if [ "${ID:-}" != "ubuntu" ]; then
+          echo "setup-verible supports Ubuntu only (this runner is ${ID:-unknown})" >&2
+          exit 1
+        fi
+        ubuntu="${{ inputs.ubuntu-version }}"
+        if [ "$ubuntu" = "auto" ]; then
+          ubuntu="${VERSION_ID:-}"
+        fi
+        case "$ubuntu" in
+          24.04|26.04) ;;
+          *)
+            echo "setup-verible supports ubuntu-24.04 and ubuntu-26.04 (requested ${ubuntu})" >&2
+            exit 1
+            ;;
+        esac
+        version="${{ inputs.version }}"
+        asset="verible-ubuntu-${ubuntu}.tar.gz"
+        if [ "$version" = "latest" ]; then
+          url="https://github.com/daxzio/verible-package/releases/latest/download/${asset}"
+        else
+          url="https://github.com/daxzio/verible-package/releases/download/${version}/${asset}"
+        fi
+        dest="${RUNNER_TEMP}/verible"
+        rm -rf "$dest"
+        mkdir -p "$dest"
+        curl -fsSL "$url" | tar -xz -C "$dest"
+        if [ ! -x "$dest/bin/verible-verilog-lint" ] || [ ! -x "$dest/bin/verible-verilog-format" ]; then
+          echo "archive from ${url} did not contain bin/verible-verilog-lint and bin/verible-verilog-format" >&2
+          exit 1
+        fi
+        echo "$dest/bin" >> "$GITHUB_PATH"

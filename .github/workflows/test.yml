@@ -1,0 +1,43 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runs-on: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.runs-on }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Verible
+        uses: ./
+        with:
+          version: "v0.0-4306-g230db676"
+
+      - name: Report version
+        run: |
+          verible-verilog-lint --version
+          verible-verilog-format --version
+          verible-verilog-lint --version | grep -F "v0.0-4306-g230db676"
+
+      - name: Lint and format
+        run: |
+          cat > t.sv << 'EOF'
+          module t (
+              input logic a,
+              output logic y
+          );
+            assign y = ~a;
+          endmodule
+          EOF
+          verible-verilog-lint t.sv
+          verible-verilog-format t.sv | grep -F "module t"
